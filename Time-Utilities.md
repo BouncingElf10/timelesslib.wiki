@@ -6,6 +6,12 @@ Static constructors:
 
 `ofNanos`, `ofMillis`, `ofTicks`, `ofSeconds`, etc.
 
+
+### Utility Methods
+`isZero()`, `isNegative()`, `isPositive()`, `min()`, `max()`
+
+Formatting via `toString(TimeFormat)`
+
 ### Example
 ```java
 Duration oneSecond = Duration.ofSeconds(1);
@@ -13,11 +19,6 @@ Duration fiftyTicks = Duration.ofTicks(50);
 Duration combined = oneSecond.plus(fiftyTicks);
 double millis = combined.toMillis();
 ```
-
-### Utility Methods
-`isZero()`, `isNegative()`, `isPositive()`, `min()`, `max()`
-
-Formatting via `toString(TimeFormat)`
 
 # Time Anchors
 
