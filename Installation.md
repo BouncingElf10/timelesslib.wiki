@@ -19,7 +19,7 @@ Then add the version to your `gradle.properties`
 ```
 timelesslib_version=VERSION
 ```
-You can check the for version in the table below or on the Modrinth version page
+You can check the for version in the table below or on the [Modrinth version page](https://modrinth.com/mod/timelesslib/versions)
 | TimelessLib Version              | Minecraft Versions           | Loader |
 | -------------------------------- | ---------------------------- | ------ |
 | **1.0.16-fabric-1.20.5** | 1.21–1.21.10 / 1.20.5–1.20.6 | Fabric |
