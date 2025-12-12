@@ -9,7 +9,7 @@ A timeline is created through the client animation manager:
 ```java
 TimelessLibClient.getClientAnimationManager().createTimeline(id)
 // or
-TimelessLib.getClientAnimationManager().createTimeline(id)
+TimelessLib.getServerAnimationManager().createTimeline(id)
 ```
 
 Example:
