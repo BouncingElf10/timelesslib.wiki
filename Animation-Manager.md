@@ -124,13 +124,16 @@ Examples:
 ```java
 .bind(value -> DoubleValue = value);
 .bind(value -> Vec3Value = value);
-.bind(value -> Balloon::setPosition);
+.bind(Balloon::setPosition);
 ```
 # Example
 
 As a general practice I always assign my timelines static-ly and add the channels in a static block
 
 ```java
+private static double doubleOffset;
+private static Vec3 vec3PositionOffset;
+
 private static final AnimationTimeline TIMELINE_GAMETIME = TimelessLibClient.getClientAnimationManager()
             .createTimeline("gui_gametime")
             .loop(true)
