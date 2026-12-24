@@ -163,13 +163,26 @@ There are two variants:
 | `ClientCooldownManager`   | Tracks cooldowns only for the local client |
 | `ServerCooldownManager`   | Tracks cooldowns for arbitrary players     |
 
-## Starting Cooldowns
+## The Easy Way
 
-Starting a cooldown returns a `Cooldown`. The examples below use this key:
+Most of the time you only need one if statement. Check if the cooldown is ready, then start it and do your thing:
 
 ```java
-Identifier DASH = Identifier.fromNamespaceAndPath("mymod", "dash");
+private static final Identifier DASH = Identifier.fromNamespaceAndPath("mymod", "dash");
+
+public static void tryDash(ServerPlayer player) {
+    if (TimelessLib.cooldowns().isReady(player.getUUID(), DASH)) {
+        TimelessLib.cooldowns().start(player.getUUID(), DASH, Duration.ofSeconds(3));
+        // Your ability goes here
+    }
+}
 ```
+
+A cooldown that was never started counts as ready, so there is nothing to set up first. On the client it's the same with `TimelessLibClient.cooldowns()` and no UUID.
+
+## Starting Cooldowns
+
+Starting a cooldown returns a `Cooldown`. The examples below use the same `DASH` key.
 
 Server:
 
