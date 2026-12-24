@@ -1,7 +1,7 @@
 # Scheduler
 
 The Scheduler is TimelessLib’s general-purpose background task system.
-It provides precise delayed execution, repeating tasks, pause/resume support, immediate execution triggers, and per-task IDs, all made by a high performance `ScheduledThreadPoolExecutor`.
+It runs delayed tasks, repeating tasks and sequences of steps on a `ScheduledThreadPoolExecutor`. Every task has an ID, and you can pause it, resume it or run it early.
 
 Unlike the Countdown System, the Scheduler does **not** provide `GAME_TIME` or tick-based timing.
 If you need game-time–synchronized timers, use `Countdown`s instead.
@@ -13,47 +13,25 @@ A scheduler manages asynchronous timed tasks.
 Schedulers may be obtained via:
 
 ```java
-TimelessLib.getServerScheduler()
-TimelessLibClient.getClientScheduler()
+TimelessLib.scheduler()
+TimelessLibClient.scheduler()
 ```
 
-Or created manually:
+These are the only two, you can't create your own.
+
+## Threads
+
+Tasks don't run on the main thread. If a task changes the world or anything else in the game, wrap that part in `execute`:
 
 ```java
-Scheduler<MyContext> scheduler = new Scheduler<>(MyContext::instance);
+TimelessLib.scheduler().after(Duration.ofSeconds(3), server ->
+        server.execute(() -> { ... })
+);
 ```
-
-Each scheduler requires:
-
-* A context provider (supplied to task consumers)
-* Optional configuration via `Scheduler.Config`
-* An optional `ErrorHandler` for handling task exceptions
-
-# Scheduler Configuration
-
-`Scheduler.Config` controls thread count, thread factory, daemon settings, and error handling.
-
-```java
-Scheduler.Config config = new Scheduler.Config();
-config.poolSize = 4;
-config.daemonThreads = true;
-config.errorHandler = (id, t) -> t.printStackTrace();
-
-Scheduler<MyContext> scheduler = new Scheduler<>(MyContext::instance, config);
-```
-
-### Fields
-
-| Field           | Description                                   |
-| --------------- | --------------------------------------------- |
-| `poolSize`      | Number of worker threads (default: CPU count) |
-| `threadFactory` | Factory for creating worker threads           |
-| `daemonThreads` | Whether threads run as daemons                |
-| `errorHandler`  | Called when a scheduled task throws           |
 
 # Scheduling Tasks
 
-The scheduler supports three primary scheduling modes:
+The scheduler supports three primary scheduling modes. They all pass the server or client to your task, and except for `afterAsync` you can also give them a `() -> { ... }` if you don't need it.
 
 ## Run After (Delayed Tasks)
 
@@ -68,7 +46,7 @@ scheduler.after(Duration.ofSeconds(3), ctx -> {
 With a custom ID:
 
 ```java
-scheduler.after("init_task", Duration.ofMillis(150), ctx -> { ... });
+scheduler.after(Identifier.fromNamespaceAndPath("mymod", "init_task"), Duration.ofMillis(150), ctx -> { ... });
 ```
 
 IDs must be unique and duplicates throw an exception.
@@ -107,6 +85,20 @@ CompletableFuture<Void> future =
 
 future.thenRun(() -> System.out.println("Complete!"));
 ```
+
+# Sequences
+
+A sequence runs steps one after another. Each delay starts when the previous step finishes:
+
+```java
+TaskHandle handle = scheduler.sequence()
+        .then(Duration.ofSeconds(1), ctx -> System.out.println("3"))
+        .then(Duration.ofSeconds(1), ctx -> System.out.println("2"))
+        .then(Duration.ofSeconds(1), () -> System.out.println("1"))
+        .start();
+```
+
+The `TaskHandle` controls the whole sequence, so cancelling it also cancels the steps that haven't run yet. You can give it an ID with `.start(id)`. If a step throws, the next one still runs.
 
 # TaskHandle
 
@@ -165,52 +157,48 @@ The task can be triggered early:
 handle.runNow();
 ```
 
-This does not affect the next scheduled run.
+This does not affect the next scheduled run, so a task made with `after` will run a second time when its delay is over. Don't use it on a sequence, the steps after the current one would run twice.
 
 # Identifiers
 
-Each task has a unique string ID:
+Each task has a unique `Identifier`:
 
 ```java
-String id = handle.id();
+Identifier id = handle.id();
 ```
 
 You may assign IDs manually or let the scheduler generate random ones.
 
-# Shutdown (Manual Schedulers Only)
-
-If the scheduler is from TimelessLib (`getServerScheduler` / client variant), **never shut it down**.
-
-For manual schedulers:
+You can use the ID to find a task again:
 
 ```java
-scheduler.shutdown();
+scheduler.get(id).ifPresent(TaskHandle::cancel); // Empty if it's no longer active
+scheduler.activeTaskCount();
 ```
 
-Or graceful shutdown:
+There is also `scheduler.cancelAll()`, but every mod shares the same scheduler so it cancels their tasks too.
 
-```java
-scheduler.shutdownGracefully(3, TimeUnit.SECONDS);
-```
+# Shutdown
+
+**Never** call `shutdown()` or `shutdownGracefully(...)`, it would stop the scheduler for every mod.
 
 # Error Handling
 
 Errors in tasks do **not** crash the scheduler.
-Instead, they are forwarded to the configured `ErrorHandler`:
+They aren't logged either, so a broken task fails silently. Catch exceptions inside the task, or use `afterAsync` and handle them on the future:
 
 ```java
-config.errorHandler = (taskId, throwable) -> {
-    System.err.println("Task failed: " + taskId);
-    throwable.printStackTrace();
-};
+scheduler.afterAsync(Duration.ofSeconds(2), ctx -> { ... })
+        .exceptionally(throwable -> {
+            throwable.printStackTrace();
+            return null;
+        });
 ```
-
-Default: no-op.
 
 # Example
 
 ```java
-Scheduler<MinecraftServer> scheduler = TimelessLib.getServerScheduler();
+ServerScheduler scheduler = TimelessLib.scheduler();
 
 // Run after 1 second
 scheduler.after(Duration.ofSeconds(1), server ->

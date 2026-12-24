@@ -1,7 +1,7 @@
 # Countdowns & Cooldowns
 
-TimelessLib provides a managers for countdowns (general timers) and cooldowns (owner–key scoped timers).
-Both are built around the `CountdownManager` class, which automatically schedules ticks, dispatches callbacks on the main thread, and handles pausing, thresholds, intervals, and display helpers.
+TimelessLib provides managers for countdowns (general timers) and cooldowns (owner–key scoped timers).
+Countdowns run their callbacks on the main thread, and you can pause them or show them to players. Cooldowns use a countdown underneath but only have what a cooldown needs, like checking if it's ready and how much time is left.
 
 # Countdown Managers
 
@@ -9,8 +9,8 @@ A countdown manager manages all active countdowns.
 They are obtained via TimelessLib:
 
 ```java
-TimelessLib.getServerCountdownManager()
-TimelessLibClient.getClientCountdownManager()
+TimelessLib.countdowns()
+TimelessLibClient.countdowns()
 ```
 
 ## Starting Countdowns
@@ -18,12 +18,12 @@ TimelessLibClient.getClientCountdownManager()
 A countdown is started through a countdown manager:
 
 ```java
-Countdown countdown = manager.start(Duration.ofSeconds(5));
+ServerCountdown countdown = TimelessLib.countdowns().start(Duration.ofSeconds(5));
 ```
 
 This uses:
 
-* tick interval: 50ms
+* tick interval: 50ms on the server, 10ms on the client
 * time source: `TimeSources.GAME_TIME`
 
 ### Other variants
@@ -36,28 +36,28 @@ manager.start(total, tickInterval, timeSource)         // Fully custom
 Example:
 
 ```java
-Countdown cd = manager.start(
+ClientCountdown cd = TimelessLibClient.countdowns().start(
         Duration.ofSeconds(10),
         Duration.ofMillis(20),
         TimeSources.REAL_TIME
 );
 ```
 
-Check the `CountdownManager` class for all available methods.
+Check the `ServerCountdownManager` or `ClientCountdownManager` class for all available methods.
 
-# Client Countdowns
+# Client & Server Countdowns
 
-`ClientCountdownManager` returns a wrapped `ClientCountdown` with typed callback helpers:
+`ClientCountdownManager` returns a `ClientCountdown` and `ServerCountdownManager` returns a `ServerCountdown`:
 
 ```java
-TimelessLibClient.getClientCountdownManager()
-    .startClient(Duration.ofSeconds(3))
+TimelessLibClient.countdowns()
+    .start(Duration.ofSeconds(3))
         .onTick((client, remaining) -> { ... })
         .onFinish(client -> { ... })
         .displayToUser(); // Displays to the current client
 ```
 
-These behave identically to normal countdowns but provide simplified callback types and UI helpers.
+Both work the same way. The callbacks get the client or the server depending on which one you use, and each has its own display helpers.
 
 ## Countdown Callbacks
 
@@ -69,6 +69,7 @@ Runs every tick (based on the countdown’s tick interval):
 
 ```java
 .onTick((ctx, remaining) -> { ... })
+.onTick(remaining -> { ... }) // If you don't need the context
 ```
 
 ### Finish Callback
@@ -77,6 +78,7 @@ Runs once when the countdown reaches zero:
 
 ```java
 .onFinish(ctx -> { ... })
+.onFinish(() -> { ... }) // If you don't need the context
 ```
 
 ### Threshold Callback
@@ -113,7 +115,19 @@ countdown.isPaused();
 countdown.isCancelled();
 countdown.isFinished();
 countdown.remaining();
+countdown.elapsed();
+countdown.progress(); // 0.0 when it starts, 1.0 when it's done
 ```
+
+## Finding Countdowns
+
+```java
+manager.get(countdown.id()); // Empty if it's no longer active
+manager.activeCountdownCount();
+manager.cancelAll();
+```
+
+I do not recommend using `cancelAll()`. Every mod shares the same manager, so it also cancels countdowns from other mods and the ones cooldowns run on.
 
 ## Display Helpers
 
@@ -123,7 +137,7 @@ TimelessLib provides built-in helpers to show countdowns to users.
 
 ```java
 countdown.displayToUser(player);
-countdown.displayNearbyUsers(position, radius);
+countdown.displayNearbyUsers(position, radius); // Vec3, BlockPos, ServerPlayer or x, y, z
 countdown.displayAllUsers();
 
 countdown.displayToUser(player, timeFormat, prefix, suffix);
@@ -140,7 +154,7 @@ These update every tick until the countdown ends.
 
 # Cooldown Managers
 
-A cooldown manager extends the countdown system by associating timers with an owner UUID and a string key.
+A cooldown manager stores each cooldown under an owner UUID and an `Identifier` key. They are obtained via `TimelessLib.cooldowns()` and `TimelessLibClient.cooldowns()`.
 
 There are two variants:
 
@@ -151,19 +165,25 @@ There are two variants:
 
 ## Starting Cooldowns
 
-A cooldown is simply a countdown indexed by `(owner, key)`.
+Starting a cooldown returns a `Cooldown`. The examples below use this key:
+
+```java
+Identifier DASH = Identifier.fromNamespaceAndPath("mymod", "dash");
+```
 
 Server:
 
 ```java
-serverCooldownManager.start(playerUUID, "dash", Duration.ofSeconds(3));
+TimelessLib.cooldowns().start(player.getUUID(), DASH, Duration.ofSeconds(3));
 ```
 
 Client:
 
 ```java
-clientCooldownManager.start("dash", Duration.ofSeconds(3));
+TimelessLibClient.cooldowns().start(DASH, Duration.ofSeconds(3));
 ```
+
+If that key is already on cooldown, the old one is reset and a new one starts.
 
 ### Realtime Variant
 
@@ -174,21 +194,39 @@ startRealtime(owner, key, duration);
 ### Only start if not active
 
 ```java
-startIfAbsent(owner, key, duration, timeSource);
+if (cooldownManager.isReady(owner, key)) {
+    cooldownManager.start(owner, key, duration);
+}
 ```
+
+There is also a `startIfAbsent(owner, key, duration, timeSource)`, but in 2.0.0 and 2.0.1 it throws an `IllegalStateException` when the cooldown isn't active yet, so use the check above.
+
+## The Cooldown Object
+
+```java
+Cooldown cooldown = cooldownManager.start(owner, key, duration);
+
+cooldown.isReady();
+cooldown.remaining();
+cooldown.progress(); // 0.0 when it starts, 1.0 when it's ready
+cooldown.reset();
+cooldown.onReady(() -> { ... });
+```
+
+`onReady` also runs when the cooldown is reset early, including when you start the same key again.
 
 ## Checking Cooldowns
 
 ```java
-cooldownManager.isReady(owner, "ability")   // true if finished
-cooldownManager.remaining(owner, "ability") // remaining time
+cooldownManager.isReady(owner, key);   // true if finished or never started
+cooldownManager.remaining(owner, key); // remaining time
 ```
 
 Client variant:
 
 ```java
-clientCooldownManager.isReady("dash");
-clientCooldownManager.remaining("dash");
+clientCooldownManager.isReady(DASH);
+clientCooldownManager.remaining(DASH);
 ```
 
 ## Resetting Cooldowns
@@ -201,17 +239,17 @@ cooldownManager.resetAll(owner);
 Client variant:
 
 ```java
-clientCooldownManager.reset("dash");
+clientCooldownManager.reset(DASH);
 clientCooldownManager.resetAll();
 ```
 Although I do not recommend ever using `resetAll()`
 
 # Example
 
-As a general practice, you can store your managers statically and start countdowns/cooldowns where needed.
+As a general practice, you can store your client managers statically and start countdowns/cooldowns where needed.
 
 ```java
-private static final CountdownManager<Minecraft> MANAGER = TimelessLibClient.getClientCountdownManager();
+private static final ClientCountdownManager MANAGER = TimelessLibClient.countdowns();
 
 public static void startExample() {
     MANAGER.start(Duration.ofSeconds(5))
@@ -224,6 +262,6 @@ public static void startExample() {
 Example cooldown:
 
 ```java
-serverCooldownManager.start(player.UUID, "ability_cooldown", Duration.ofSeconds(10))
-        .onFinish(server -> System.out.println("Cooldown ready!"));
+TimelessLib.cooldowns().start(player.getUUID(), DASH, Duration.ofSeconds(10))
+        .onReady(() -> System.out.println("Cooldown ready!"));
 ```

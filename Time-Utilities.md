@@ -4,11 +4,13 @@
 
 Static constructors:
 
-`ofNanos`, `ofMillis`, `ofTicks`, `ofSeconds`, etc.
+`ofNanos`, `ofMillis`, `ofTicks`, `ofSeconds`, etc. or `of(amount, DurationUnit)`
 
 
 ### Utility Methods
-`isZero()`, `isNegative()`, `isPositive()`, `min()`, `max()`
+`isZero()`, `isNegative()`, `isPositive()`, `min()`, `max()`, `isLongerThan()`, `isShorterThan()`
+
+`plus()`, `minus()`, `multiply()`, `divide()`
 
 Formatting via `toString(TimeFormat)`
 
@@ -69,8 +71,8 @@ double ticks = TimeConversions.secondsToTicks(10); // 200 ticks
 
 | Format           | Example                           | Notes                             |
 | ---------------- | --------------------------------- | --------------------------------- |
-| `COMPACT`        | `"1d 2h 3m 4s"`                   | Omits smaller units below seconds |
-| `COMPACT_MILLIS` | `"3s 250ms"`                      | Includes milliseconds             |
+| `COMPACT`        | `"1d 2h 3m 4s"`                   | Also shows ms if there are any    |
+| `COMPACT_MILLIS` | `"3s 250ms"`                      | Same, but zero is `0ms` not `0s`  |
 | `VERBOSE`        | `"2 days, 3 hours and 4 minutes"` | English with conjunction          |
 | `VERBOSE_SIMPLE` | `"2 days, 3 hours, 4 minutes"`    | No conjunction                    |
 | `DIGITAL`        | `"01:22:05"`                      | Clock-like                        |
@@ -111,4 +113,4 @@ Duration d2 = TimeParser.parse("250ms");
 Duration d3 = TimeParser.parse("10 ticks");
 ```
 
-Invalid inputs produce an `IllegalArgumentException`.
+If there is no duration in the text at all it throws an `IllegalArgumentException`. Anything else it doesn't recognise is skipped, so `"5h banana"` is just 5 hours.

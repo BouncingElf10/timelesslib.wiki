@@ -4,20 +4,22 @@ The animation system is built around `AnimationTimeline`s. A timeline contains o
 
 # Timelines
 
-A timeline is created through the client animation manager:
+A timeline is created through the client or server animation manager:
 
 ```java
-TimelessLibClient.getClientAnimationManager().createTimeline(id)
+TimelessLibClient.animations().createTimeline(id)
 // or
-TimelessLib.getServerAnimationManager().createTimeline(id)
+TimelessLib.animations().createTimeline(id)
 ```
+
+Creating a timeline with an ID that's already taken replaces the old one. If you want the old one back instead, use `getOrCreateTimeline(id)`.
 
 Example:
 
 ```java
 private static final AnimationTimeline GUI_TIMELINE_GAMETIME =
-        TimelessLibClient.getClientAnimationManager()
-            .createTimeline("gui_gametime")
+        TimelessLibClient.animations()
+            .createTimeline(Identifier.fromNamespaceAndPath("mymod", "gui_gametime"))
             .loop(true)
             .setTimeSource(TimeSources.GAME_TIME);
 ```
@@ -65,15 +67,18 @@ Example:
 ```
 It can also optionally pass in a perkeyframe `Interpolation` or `Easing`
 ```java
-.keyframe(0, 0, Easing.EASE_IN_OUT)
+.keyframe(0, 0, Easing.EASE_IN_OUT_SINE)
 .keyframe(5, 100, Interpolation.CATMULL)
-.keyframe(Duration.ofSeconds(10), 0, Interpolation.EASE, Easing.EASE_IN_BACK)
+.keyframe(Duration.ofSeconds(10), 0, Easing.EASE_IN_BACK, Interpolation.EASE)
 ```
+These apply from that keyframe until the next one.
 
 # Easing & Interpolation
 
 Easing controls the speed curve.
 Interpolation controls the path between values.
+
+Easings are only used by `Interpolation.EASE`, which is the default. The other interpolations ignore them.
 
 Examples you can use:
 
@@ -90,7 +95,7 @@ Examples you can use:
 * `Interpolation.EASE`
 * `Interpolation.CATMULL`
 
-Check the `Interpolation` or `Easing` class for all available enums. (all the easings taken from [easings.net](https://easings.net/))
+Check the `Interpolation` or `Easing` class for all available options. (all the easings taken from [easings.net](https://easings.net/)) You can also make your own easing with `Easing.createBezier(x1, y1, x2, y2)`.
 
 # Easing / Interpolation Hierarchy
 
@@ -104,6 +109,8 @@ In other words:
 
 > **Keyframes override Channels, Channels override Timelines.**
 > If a level does not define easing/interpolation, it inherits from the level above it.
+
+Vec3 channels are the exception. They start with their own defaults (`Interpolation.EASE` and `Easing.LINEAR`), so the timeline defaults only reach double channels. Set the defaults on the Vec3 channel itself.
 
 ---
 
@@ -126,16 +133,30 @@ Examples:
 .bind(value -> Vec3Value = value);
 .bind(Balloon::setPosition);
 ```
+# Copying Timelines
+
+You can set up one timeline and spawn copies of it:
+
+```java
+AnimationTimeline copy = TIMELINE.copy().randomiseId();
+copy.channelDouble("channel_double").bind(value -> yourVariable = value);
+
+TimelessLibClient.animations().addTimeline(copy);
+copy.play();
+```
+
+`copy()` keeps the keyframes and settings but not the `.bind(...)` calls or the timeline callbacks, so add those again on the copy. Call `removeTimeline(copy.id())` once you're done with it.
+
 # Example
 
-As a general practice I always assign my timelines static-ly and add the channels in a static block
+As a general practice I always assign my client timelines static-ly and add the channels in a static block. This doesn't work for server timelines, make those after the server has started like in the non-static example below.
 
 ```java
 private static double doubleOffset;
 private static Vec3 vec3PositionOffset;
 
-private static final AnimationTimeline TIMELINE_GAMETIME = TimelessLibClient.getClientAnimationManager()
-            .createTimeline("gui_gametime")
+private static final AnimationTimeline TIMELINE_GAMETIME = TimelessLibClient.animations()
+            .createTimeline(Identifier.fromNamespaceAndPath("mymod", "gui_gametime"))
             .loop(true)
             .setTimeSource(TimeSources.GAME_TIME);
 
@@ -162,3 +183,37 @@ public static void play() {
     TIMELINE_GAMETIME.play();
 }
 ```
+
+## Non-static Example
+
+If you need several of the same animation at once, give each object its own timeline. Every timeline needs a different ID, otherwise the new one replaces the old one.
+
+```java
+public class Popup {
+    private final AnimationTimeline timeline;
+    private double offset = -50;
+
+    public Popup() {
+        timeline = TimelessLibClient.animations()
+                .createTimeline(Identifier.fromNamespaceAndPath("mymod", "popup-" + UUID.randomUUID()))
+                .onFinish(this::remove);
+
+        timeline.channelDouble("offset")
+                .keyframe(0, -50, Easing.EASE_OUT_QUAD)
+                .keyframe(0.5, 0)
+                .bind(value -> offset = value);
+
+        timeline.play();
+    }
+
+    public double getOffset() {
+        return offset;
+    }
+
+    public void remove() {
+        TimelessLibClient.animations().removeTimeline(timeline.id());
+    }
+}
+```
+
+The manager keeps every timeline until you remove it, so this one removes itself when it finishes. A looping timeline never finishes, so call `remove()` yourself when you're done with it. For the server, use `TimelessLib.animations()`.
