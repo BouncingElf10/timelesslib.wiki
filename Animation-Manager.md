@@ -110,8 +110,6 @@ In other words:
 > **Keyframes override Channels, Channels override Timelines.**
 > If a level does not define easing/interpolation, it inherits from the level above it.
 
-Vec3 channels are the exception. They start with their own defaults (`Interpolation.EASE` and `Easing.LINEAR`), so the timeline defaults only reach double channels. Set the defaults on the Vec3 channel itself.
-
 ---
 
 # Binding Output

@@ -71,8 +71,8 @@ double ticks = TimeConversions.secondsToTicks(10); // 200 ticks
 
 | Format           | Example                           | Notes                             |
 | ---------------- | --------------------------------- | --------------------------------- |
-| `COMPACT`        | `"1d 2h 3m 4s"`                   | Also shows ms if there are any    |
-| `COMPACT_MILLIS` | `"3s 250ms"`                      | Same, but zero is `0ms` not `0s`  |
+| `COMPACT`        | `"1d 2h 3m 4s"`                   | Omits smaller units below seconds |
+| `COMPACT_MILLIS` | `"3s 250ms"`                      | Includes milliseconds             |
 | `VERBOSE`        | `"2 days, 3 hours and 4 minutes"` | English with conjunction          |
 | `VERBOSE_SIMPLE` | `"2 days, 3 hours, 4 minutes"`    | No conjunction                    |
 | `DIGITAL`        | `"01:22:05"`                      | Clock-like                        |
@@ -96,9 +96,9 @@ String s2 = d.toString(TimeFormat.COMPACT);    // "1h 1m 1s"
 
 ### **Supported Units**
 
-* Nanoseconds: `ns`
-* Microseconds: `μs`, `us`
-* Milliseconds: `ms`
+* Nanoseconds: `ns`, `nanosecond`, …
+* Microseconds: `μs`, `us`, `microsecond`, …
+* Milliseconds: `ms`, `millisecond`, …
 * Seconds: `s`, `sec`, `seconds`, …
 * Minutes: `m`, `min`, …
 * Hours: `h`, `hr`, …

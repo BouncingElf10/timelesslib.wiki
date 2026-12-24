@@ -157,7 +157,7 @@ The task can be triggered early:
 handle.runNow();
 ```
 
-This does not affect the next scheduled run, so a task made with `after` will run a second time when its delay is over. Don't use it on a sequence, the steps after the current one would run twice.
+This does not affect the next scheduled run, so a task made with `after` will run a second time when its delay is over. On a sequence it runs the current step early and moves on to the next one.
 
 # Identifiers
 
@@ -180,12 +180,12 @@ There is also `scheduler.cancelAll()`, but every mod shares the same scheduler s
 
 # Shutdown
 
-**Never** call `shutdown()` or `shutdownGracefully(...)`, it would stop the scheduler for every mod.
+**Never** call `shutdown()` or `shutdownGracefully(...)`, it would stop the scheduler for every mod. The server scheduler is shut down for you when the server stops, which cancels its tasks.
 
 # Error Handling
 
 Errors in tasks do **not** crash the scheduler.
-They aren't logged either, so a broken task fails silently. Catch exceptions inside the task, or use `afterAsync` and handle them on the future:
+They are logged with the ID of the task. If you want to handle them yourself, use `afterAsync` and do it on the future:
 
 ```java
 scheduler.afterAsync(Duration.ofSeconds(2), ctx -> { ... })

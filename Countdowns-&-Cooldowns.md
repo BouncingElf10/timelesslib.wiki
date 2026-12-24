@@ -207,12 +207,10 @@ startRealtime(owner, key, duration);
 ### Only start if not active
 
 ```java
-if (cooldownManager.isReady(owner, key)) {
-    cooldownManager.start(owner, key, duration);
-}
+startIfAbsent(owner, key, duration, timeSource);
 ```
 
-There is also a `startIfAbsent(owner, key, duration, timeSource)`, but in 2.0.0 and 2.0.1 it throws an `IllegalStateException` when the cooldown isn't active yet, so use the check above.
+If the cooldown is still active you get that one back. This throws an exception before 2.0.2.
 
 ## The Cooldown Object
 
